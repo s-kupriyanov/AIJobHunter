@@ -8,7 +8,7 @@ This roadmap describes product intent, not a release promise. Priorities should 
 - [x] RemoteOK feed adapter with manual refresh
 - [x] Candidate preferences and explainable deterministic matching
 - [x] Save, applied, and dismiss statuses
-- [ ] Add a starter regression suite and repeatable quality workflow
+- [x] Add a starter regression suite and repeatable quality workflow
 - [ ] Improve accessibility and keyboard-only navigation
 - [ ] Document source behavior, attribution, and feed failure recovery
 

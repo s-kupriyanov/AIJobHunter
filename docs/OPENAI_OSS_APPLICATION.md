@@ -6,7 +6,8 @@ This document is a preparation aid, not a claim that the project currently meets
 
 - Public repository: https://github.com/s-kupriyanov/AIJobHunter (created 2026-12-14).
 - The initial commit is `78bbb3c`; the first GitHub Actions CI run completed successfully on Python 3.11, 3.12, and 3.13.
-- The repository is newly published. No public usage, downloads, external issues, accepted external pull requests, or release history is claimed here.
+- The first public beta is `v0.1.0b1`; it is a pre-release, not a stable release.
+- The repository is newly published. No public usage, downloads, external issues, or accepted external pull requests are claimed here.
 - Continue real maintenance and gather user feedback before applying; publication alone does not demonstrate sustained OSS impact.
 - Small projects may apply if they explain their ecosystem value, but selection and benefits are not guaranteed.
 

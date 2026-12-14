@@ -67,6 +67,8 @@ See [ROADMAP.md](ROADMAP.md). Near-term work focuses on reliability, source attr
 
 Bug reports, thoughtful feature requests, documentation updates, and code contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) before opening a contribution.
 
+The first public beta is available as [v0.1.0b1](https://github.com/s-kupriyanov/AIJobHunter/releases/tag/v0.1.0b1). See the [beta testing guide](docs/BETA_TESTING.md) for setup steps, a test checklist, and feedback instructions.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
