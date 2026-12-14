@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ee">
+  <title>AI Job Hunter — a clearer job search</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark">J</span><span>jobhunter<span class="brand-dot">.</span></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-item active" href="#jobs"><span>◫</span> Discover jobs <span class="nav-count" id="job-count">0</span></a>
+        <a class="nav-item" href="#profile"><span>◎</span> Matching profile</a>
+      </nav>
+      <div class="sidebar-foot"><span class="local-dot"></span> Your data stays on this device</div>
+    </aside>
+    <main>
+      <header class="topbar"><div><span class="crumb">WORKSPACE</span><span class="crumb-sep">/</span><strong>Job discovery</strong></div><span class="avatar">AJ</span></header>
+      <section class="hero">
+        <div class="hero-copy"><p class="eyebrow">A more intentional search</p><h1>Find work that<br><em>fits your next move.</em></h1><p class="hero-sub">A focused job search, guided by your priorities. You decide what makes the shortlist.</p></div>
+        <div class="hero-art" aria-hidden="true"><div class="art-circle circle-one"></div><div class="art-circle circle-two"></div><div class="art-card"><span class="art-pill">MATCH FOUND</span><div class="art-lines"><i></i><i></i><i></i></div><div class="art-score">82<span>%</span></div></div><div class="art-spark">✳</div></div>
+      </section>
+      <section class="toolbar" id="jobs"><div><h2>Your opportunities</h2><p id="feed-note">Set your profile, then refresh to find relevant roles.</p></div><div class="toolbar-actions"><select id="status-filter" aria-label="Filter jobs"><option value="">All active</option><option value="new">New</option><option value="saved">Saved</option><option value="applied">Applied</option></select><button class="button button-primary" id="refresh-button"><span>↻</span> Refresh jobs</button></div></section>
+      <div class="notice hidden" id="notice" role="status"></div>
+      <section class="job-list" id="job-list" aria-live="polite"><div class="empty-state"><div class="empty-icon">⌕</div><h3>Your next role starts here</h3><p>Create a matching profile and refresh the RemoteOK feed to see opportunities ranked around what matters to you.</p><button class="button button-secondary" data-scroll-profile="true">Set up my profile <span>→</span></button></div></section>
+      <section class="profile-panel" id="profile">
+        <div class="profile-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Your matching profile</h2><p>Choose the signals that matter. Matching is transparent and runs locally.</p></div><div class="profile-icon">✳</div></div>
+        <form id="profile-form">
+          <div class="form-grid">
+            <label class="field field-wide"><span>Target roles</span><small>Titles you want, separated by commas</small><input name="target_roles" placeholder="e.g. Product Manager, Technical Project Manager"></label>
+            <label class="field field-wide"><span>Skills and keywords</span><small>Skills to look for in each description</small><input name="keywords" placeholder="e.g. Python, SaaS, stakeholder management"></label>
+            <label class="field"><span>Must-have terms</span><small>Signals you expect to see</small><input name="must_have" placeholder="e.g. remote, English"></label>
+            <label class="field"><span>Exclude roles with</span><small>Any match hides the opportunity</small><input name="excluded" placeholder="e.g. unpaid, internship"></label>
+            <label class="field"><span>Preferred locations</span><small>Remote listings also match</small><input name="locations" placeholder="e.g. Europe, Montenegro"></label>
+            <label class="field"><span>Minimum annual salary (USD)</span><small>Unknown salary stays visible with a note</small><input name="min_salary" type="number" min="0" step="1000" placeholder="e.g. 80000"></label>
+          </div>
+          <div class="form-footer"><p>Profile and saved jobs are stored in a local SQLite database on this computer.</p><button class="button button-primary" type="submit">Save my profile <span>→</span></button></div>
+        </form>
+      </section>
+      <footer>AI Job Hunter <span>·</span> Open-source job discovery, on your terms</footer>
+    </main>
+  </div>
+</body>
+</html>
