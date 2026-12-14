@@ -4,14 +4,15 @@ This document is a preparation aid, not a claim that the project currently meets
 
 ## Current evidence status
 
-- Repository is being prepared locally; public URL and GitHub username are not yet recorded.
-- No public usage, downloads, stars, external issues, accepted external pull requests, or release history is claimed here.
-- Apply only after publishing under an account you control and completing real maintenance work.
+- Public repository: https://github.com/s-kupriyanov/AIJobHunter (created 2026-12-14).
+- The initial commit is `78bbb3c`; the first GitHub Actions CI run completed successfully on Python 3.11, 3.12, and 3.13.
+- The repository is newly published. No public usage, downloads, external issues, accepted external pull requests, or release history is claimed here.
+- Continue real maintenance and gather user feedback before applying; publication alone does not demonstrate sustained OSS impact.
 - Small projects may apply if they explain their ecosystem value, but selection and benefits are not guaranteed.
 
 ## Draft: why does this repository qualify?
 
-AI Job Hunter is an open-source, local-first tool for discovering remote jobs and matching them to candidate priorities. It combines a modular source adapter, configurable eligibility signals, and explainable scoring while keeping profile data on the user's device. I maintain the project and focus on reliable integrations, privacy, documentation, and contributor workflows. The project is early-stage; I am building real usage and feedback before making broader impact claims.
+AI Job Hunter is an open-source, local-first tool for discovering remote jobs and matching them to candidate priorities. It combines a modular source adapter, configurable eligibility signals, and explainable scoring while keeping profile data on the user's device. I own and maintain the repository, focusing on reliable integrations, privacy, documentation, and contributor workflows. The project is newly published and early-stage; I am building real usage and feedback before making broader impact claims.
 
 ## Draft: how would API credits support the project?
 
