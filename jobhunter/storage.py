@@ -3,10 +3,61 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
+import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Generator
+
+logger = logging.getLogger(__name__)
+
+# Database configuration
+DB_TIMEOUT = 10.0
+MAX_RETRIES = 3
+RETRY_BASE_DELAY = 0.1  # seconds
+
+SCHEMA_VERSION = 1
+
+MIGRATIONS = [
+    # Version 1: Initial schema + schema_version table
+    """
+    CREATE TABLE IF NOT EXISTS schema_version (
+        version INTEGER PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        target_roles TEXT NOT NULL DEFAULT '[]',
+        keywords TEXT NOT NULL DEFAULT '[]',
+        must_have TEXT NOT NULL DEFAULT '[]',
+        excluded TEXT NOT NULL DEFAULT '[]',
+        locations TEXT NOT NULL DEFAULT '[]',
+        min_salary INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT OR IGNORE INTO profile (id) VALUES (1);
+    CREATE TABLE IF NOT EXISTS jobs (
+        id TEXT PRIMARY KEY,
+        source TEXT NOT NULL,
+        title TEXT NOT NULL,
+        company TEXT NOT NULL DEFAULT '',
+        location TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        salary_min INTEGER,
+        salary_max INTEGER,
+        url TEXT NOT NULL,
+        tags TEXT NOT NULL DEFAULT '[]',
+        posted_at TEXT,
+        status TEXT NOT NULL DEFAULT 'new'
+            CHECK (status IN ('new', 'saved', 'applied', 'dismissed')),
+        fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
+    INSERT OR IGNORE INTO schema_version (version) VALUES (1);
+    """,
+]
 
 
 def database_path() -> Path:
@@ -14,50 +65,62 @@ def database_path() -> Path:
     return Path(configured).expanduser() if configured else Path.home() / ".ai-job-hunter" / "jobs.sqlite3"
 
 
-def connect() -> sqlite3.Connection:
+@contextmanager
+def _connect_with_retry() -> Generator[sqlite3.Connection, None, None]:
+    """Connect to database with retry logic for transient errors."""
     path = database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=10)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
-    db.execute("PRAGMA journal_mode = WAL")
-    return db
+
+    last_error: Exception | None = None
+    for attempt in range(MAX_RETRIES):
+        db: sqlite3.Connection | None = None
+        try:
+            db = sqlite3.connect(path, timeout=DB_TIMEOUT, isolation_level=None)  # autocommit mode
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            db.execute("PRAGMA journal_mode = WAL")
+            yield db
+            return
+        except sqlite3.OperationalError as exc:
+            last_error = exc
+            if db is not None:
+                db.close()
+            if "locked" in str(exc).lower() or "busy" in str(exc).lower():
+                delay = RETRY_BASE_DELAY * (2 ** attempt)
+                logger.warning("Database locked (attempt %d/%d), retrying in %.2fs: %s",
+                               attempt + 1, MAX_RETRIES, delay, exc)
+                time.sleep(delay)
+                continue
+            # Non-retryable operational error
+            logger.error("Database operational error: %s", exc)
+            raise
+        except sqlite3.DatabaseError as exc:
+            logger.error("Database error: %s", exc)
+            if db is not None:
+                db.close()
+            raise
+    # All retries exhausted
+    logger.error("Database connection failed after %d retries", MAX_RETRIES)
+    raise last_error or sqlite3.OperationalError("Failed to connect to database")
+
+
+def _get_current_version(db: sqlite3.Connection) -> int:
+    try:
+        row = db.execute("SELECT MAX(version) FROM schema_version").fetchone()
+        return row[0] if row and row[0] is not None else 0
+    except sqlite3.OperationalError:
+        return 0
 
 
 def initialize() -> None:
-    with connect() as db:
-        db.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS profile (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                target_roles TEXT NOT NULL DEFAULT '[]',
-                keywords TEXT NOT NULL DEFAULT '[]',
-                must_have TEXT NOT NULL DEFAULT '[]',
-                excluded TEXT NOT NULL DEFAULT '[]',
-                locations TEXT NOT NULL DEFAULT '[]',
-                min_salary INTEGER NOT NULL DEFAULT 0,
-                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            INSERT OR IGNORE INTO profile (id) VALUES (1);
-            CREATE TABLE IF NOT EXISTS jobs (
-                id TEXT PRIMARY KEY,
-                source TEXT NOT NULL,
-                title TEXT NOT NULL,
-                company TEXT NOT NULL DEFAULT '',
-                location TEXT NOT NULL DEFAULT '',
-                description TEXT NOT NULL DEFAULT '',
-                salary_min INTEGER,
-                salary_max INTEGER,
-                url TEXT NOT NULL,
-                tags TEXT NOT NULL DEFAULT '[]',
-                posted_at TEXT,
-                status TEXT NOT NULL DEFAULT 'new'
-                    CHECK (status IN ('new', 'saved', 'applied', 'dismissed')),
-                fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
-            """
-        )
+    with _connect_with_retry() as db:
+        current_version = _get_current_version(db)
+        for version, migration in enumerate(MIGRATIONS, start=1):
+            if version > current_version:
+                logger.info("Applying migration %d", version)
+                db.executescript(migration)
+        # Ensure profile row exists (for fresh installs)
+        db.execute("INSERT OR IGNORE INTO profile (id) VALUES (1)")
 
 
 def _decode_list(value: str) -> list[str]:
@@ -69,7 +132,7 @@ def _decode_list(value: str) -> list[str]:
 
 
 def get_profile() -> dict[str, Any]:
-    with connect() as db:
+    with _connect_with_retry() as db:
         row = db.execute("SELECT * FROM profile WHERE id = 1").fetchone()
     return {
         "target_roles": _decode_list(row["target_roles"]),
@@ -95,7 +158,7 @@ def save_profile(profile: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("min_salary must be a non-negative integer") from exc
     if min_salary > 10_000_000:
         raise ValueError("min_salary is out of range")
-    with connect() as db:
+    with _connect_with_retry() as db:
         db.execute(
             """UPDATE profile SET target_roles=?, keywords=?, must_have=?, excluded=?,
                locations=?, min_salary=?, updated_at=CURRENT_TIMESTAMP WHERE id=1""",
@@ -105,12 +168,12 @@ def save_profile(profile: dict[str, Any]) -> dict[str, Any]:
 
 
 def upsert_jobs(jobs: list[dict[str, Any]]) -> int:
-    with connect() as db:
+    with _connect_with_retry() as db:
         db.executemany(
             """INSERT INTO jobs (id, source, title, company, location, description,
-               salary_min, salary_max, url, tags, posted_at)
+               salary_min, salary_max, url, tags, posted_at, status)
                VALUES (:id, :source, :title, :company, :location, :description,
-               :salary_min, :salary_max, :url, :tags, :posted_at)
+               :salary_min, :salary_max, :url, :tags, :posted_at, 'new')
                ON CONFLICT(id) DO UPDATE SET source=excluded.source, title=excluded.title,
                company=excluded.company, location=excluded.location, description=excluded.description,
                salary_min=excluded.salary_min, salary_max=excluded.salary_max,
@@ -122,7 +185,7 @@ def upsert_jobs(jobs: list[dict[str, Any]]) -> int:
 
 
 def list_jobs(status: str | None = None) -> list[dict[str, Any]]:
-    with connect() as db:
+    with _connect_with_retry() as db:
         if status in {"new", "saved", "applied", "dismissed"}:
             rows = db.execute("SELECT * FROM jobs WHERE status=? ORDER BY posted_at DESC, fetched_at DESC", (status,)).fetchall()
         else:
@@ -138,6 +201,6 @@ def list_jobs(status: str | None = None) -> list[dict[str, Any]]:
 def set_job_status(job_id: str, status: str) -> bool:
     if status not in {"new", "saved", "applied", "dismissed"}:
         raise ValueError("status must be new, saved, applied, or dismissed")
-    with connect() as db:
+    with _connect_with_retry() as db:
         cursor = db.execute("UPDATE jobs SET status=? WHERE id=?", (status, job_id))
     return cursor.rowcount > 0

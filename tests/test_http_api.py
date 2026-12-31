@@ -23,8 +23,17 @@ class HttpApiTests(unittest.TestCase):
         self.path_patch.stop()
         self.tempdir.cleanup()
 
-    def test_static_assets_are_served(self):
+    def _make_handler(self) -> Handler:
         handler = Handler.__new__(Handler)
+        handler.client_address = ("127.0.0.1", 12345)
+        handler.request = Mock()
+        handler.server = Mock()
+        handler.server.rate_limiter = Mock()
+        handler.server.rate_limiter.allow = Mock(return_value=True)
+        return handler
+
+    def test_static_assets_are_served(self):
+        handler = self._make_handler()
         handler.path = "/app.js"
         handler.wfile = BytesIO()
         handler.send_response = Mock()
@@ -38,7 +47,7 @@ class HttpApiTests(unittest.TestCase):
         self.assertIn(b"loadJobs", handler.wfile.getvalue())
 
     def test_encoded_job_id_can_be_updated(self):
-        handler = Handler.__new__(Handler)
+        handler = self._make_handler()
         handler.path = "/api/jobs/remoteok%3A42/status"
         handler._body = Mock(return_value={"status": "saved"})
         handler._json = Mock()
